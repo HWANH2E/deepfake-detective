@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# AI Models
+models/
+*.safetensors
+*.pth
+*.pt
+*.onnx
+*.bin
+
+# Test Images
+samples/real/*
+samples/ai/*
+
+# Environment
+.env
+
+# Logs
+logs/
+*.log
+
+# Build
+build/
+dist/

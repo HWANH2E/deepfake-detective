@@ -89,7 +89,7 @@ def analyze_provenance(file_path: str) -> dict:
             "claim_generator"
         )
 
-        result["claim_generator_info"] = active_active.get(
+        result["claim_generator_info"] = active_data.get(
             "claim_generator_info", []
         )
 
@@ -106,7 +106,7 @@ def analyze_provenance(file_path: str) -> dict:
 
             lable = assertion.get("label", "")
 
-            if label.startswith("c2pa.actions"):
+            if lable.startswith("c2pa.actions"):
 
                 data = assertion.get("data", {})
 

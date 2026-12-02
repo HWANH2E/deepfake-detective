@@ -1,8 +1,11 @@
-import traceback
+
 import json
+import traceback
+
 from pathlib import Path
 
 import c2pa
+
 
 def analyze_provenance(file_path: str) -> dict:
 
@@ -15,15 +18,15 @@ def analyze_provenance(file_path: str) -> dict:
         "claim_generator": None,
         "claim_generator_info": [],
         "signature_info": {},
-        "actions":[],
+        "actions": [],
         "validation_status": [],
-        "validation_result": {},
+        "validation_results": {},
         "status": "unknown",
         "remote_fetch_enabled": False,
         "error": None
     }
 
-    # 이미지 내부의 외부 URL로 자동 접속하지 않도록 설정
+    # C2PA 검증 설정
     settings = {
         "verify": {
             "verify_after_reading": True,
@@ -35,42 +38,56 @@ def analyze_provenance(file_path: str) -> dict:
 
     try:
 
-        with c2pa.Context.from_dict(settings) as context:
+        if not path.is_file():
 
-            reader = c2pa.Reader.try_create(
-                str(path),
-                context=context
+            raise FileNotFoundError(
+                f"파일을 찾을 수 없습니다: {path}"
             )
 
-            if reader is None:
+        # C2PA Context 생성
+        with c2pa.Context.from_dict(settings) as context:
 
-                result["manifest_found"] = False
-                result["status"] = "not_found"
+            # 바이너리 파일 스트림 생성
+            with path.open("rb") as stream:
 
-                return result
-
-            with reader:
-
-                manifest_store = json.load(
-                    reader.json()
+                reader = c2pa.Reader.try_create(
+                    stream,
+                    context=context
                 )
+
+                # Manifest가 없는 경우
+                if reader is None:
+
+                    result["manifest_found"] = False
+                    result["status"] = "not_found"
+
+                    return result
+
+                # Manifest 데이터 읽기
+                with reader:
+
+                    manifest_store = json.loads(
+                        reader.json()
+                    )
 
         result["manifest_found"] = True
 
+        # 검증 상태 추출
         validation_state = manifest_store.get(
             "validation_state"
         )
 
-        result["validation_result"] = validation_state
+        result["validation_state"] = validation_state
 
-        result["validation_result"] = manifest_store.get(
+        result["validation_status"] = manifest_store.get(
             "validation_status", []
         )
 
-        result["validation_result"] = manifest_store.get(
+        result["validation_results"] = manifest_store.get(
             "validation_results", {}
         )
 
+        # 활성 Manifest 확인
         active_manifest = manifest_store.get(
             "active_manifest"
         )
@@ -81,10 +98,11 @@ def analyze_provenance(file_path: str) -> dict:
             "manifests", {}
         )
 
-        active_data = manifest_store(
+        active_data = manifests.get(
             active_manifest, {}
         )
 
+        # 생성 도구 정보
         result["claim_generator"] = active_data.get(
             "claim_generator"
         )
@@ -93,29 +111,31 @@ def analyze_provenance(file_path: str) -> dict:
             "claim_generator_info", []
         )
 
+        # 디지털 서명 정보
         result["signature_info"] = active_data.get(
-            "Signature_info",{}
+            "signature_info", {}
         )
 
-        # 생성 및 편집 이력 추출
+        # 콘텐츠 생성 및 편집 이력 추출
         assertions = active_data.get(
             "assertions", []
         )
 
         for assertion in assertions:
 
-            lable = assertion.get("label", "")
+            label = assertion.get("label", "")
 
-            if lable.startswith("c2pa.actions"):
+            if label.startswith("c2pa.actions"):
 
                 data = assertion.get("data", {})
 
-                if  isinstance(data, dict):
+                if isinstance(data, dict):
 
                     result["actions"].extend(
-                        data.get("action", [])
+                        data.get("actions", [])
                     )
 
+        # 검증 결과 분류
         state = str(validation_state).casefold()
 
         if state in ("trusted", "valid", "invalid"):
@@ -131,10 +151,11 @@ def analyze_provenance(file_path: str) -> dict:
         result["manifest_found"] = False
         result["status"] = "not_found"
 
-    except Exception as error :
+    except Exception as error:
 
         result["status"] = "error"
         result["error"] = str(error)
+        result["error_type"] = type(error).__name__
 
         traceback.print_exc()
 

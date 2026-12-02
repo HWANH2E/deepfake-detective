@@ -19,8 +19,11 @@ models/
 samples/real/*
 samples/ai/*
 
-# Environment
+# Security
 .env
+.env.*
+*.pem
+*.key
 
 # Logs
 logs/

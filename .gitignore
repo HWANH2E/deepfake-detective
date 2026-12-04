@@ -32,3 +32,19 @@ logs/
 # Build
 build/
 dist/
+
+# Video test datasets
+samples/video/real/*
+samples/video/fake/*
+
+# Video files
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.m4v
+
+# Analysis reports
+exports/
+reports/
